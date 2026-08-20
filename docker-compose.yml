@@ -1,0 +1,93 @@
+services:
+
+  # ==========================================
+  # MongoDB
+  # ==========================================
+
+  mongodb:
+    image: mongo:8
+
+    container_name: ecommerce-mongodb
+
+    restart: unless-stopped
+
+    ports:
+      - "27017:27017"
+
+    volumes:
+      - mongodb_data:/data/db
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mongosh",
+          "--eval",
+          "db.adminCommand('ping')"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+
+  # ==========================================
+  # Admin Seed
+  # ==========================================
+
+  seed:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: ecommerce-seed
+
+    env_file:
+      - .env
+
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+    command:
+      [
+        "node",
+        "dist/scripts/seed-admin.js"
+      ]
+
+    restart: "no"
+
+
+  # ==========================================
+  # Backend
+  # ==========================================
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: ecommerce-backend
+
+    restart: unless-stopped
+
+    ports:
+      - "5000:5000"
+
+    env_file:
+      - .env.docker
+
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+      seed:
+        condition: service_completed_successfully
+
+
+# ==========================================
+# Volumes
+# ==========================================
+
+volumes:
+  mongodb_data:
